@@ -29,10 +29,35 @@
   },
   "rewards": {
     "recipes": [
-      "origolds_ar:origold_assembly_station",
       "origolds_ar:broken_origold_parts",
       "origolds_ar:trait_extraction",
-      "origolds_ar:trait_removal"
+      "origolds_ar:trait_removal",
+      "origolds_ar:assassin_medallion",
+      "origolds_ar:beast_rune",
+      "origolds_ar:eternal_potion",
+      "origolds_ar:eternal_potion_swap",
+      "origolds_ar:evernight_ascension_emblem",
+      "origolds_ar:experience_bottle",
+      "origolds_ar:finis_pearl",
+      "origolds_ar:grapnel_ballista",
+      "origolds_ar:greed_rune",
+      "origolds_ar:moonwalker_medallion",
+      "origolds_ar:origold_assembly_station",
+      "origolds_ar:origold_remote_switch",
+      "origolds_ar:origold_wireless_connector",
+      "origolds_ar:otherworld_purse",
+      "origolds_ar:reaping_rune",
+      "origolds_ar:self_circulating_bottle",
+      "origolds_ar:shadow_medallion",
+      "origolds_ar:siphon_rune",
+      "origolds_ar:specter_medallion",
+      "origolds_ar:swiftness_rune",
+      "origolds_ar:totem_of_resurrection",
+      "origolds_ar:soul_sand",
+      "origolds_ar:totem_of_undying",
+      "origolds_ar:void_quiver",
+      "origolds_ar:void_quiver_swap",
+      "origolds_ar:volunteer_dummy"
     ]
   }
 }

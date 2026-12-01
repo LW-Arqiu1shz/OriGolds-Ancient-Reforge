@@ -4,7 +4,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 
 /**
  * 钩爪弩炮（Grapnel Ballista）：外形与使用方式都是一把弩，
@@ -24,15 +23,17 @@ public class GrapnelBallista extends CrossbowItem {
 
 
     /**
-     * 每根创建出来的箭都先打上“主箭候选”标记；真正绑定发生在
-     * {@code EntityJoinLevelEvent} 里——同一 tick 内最后一根加入世界时覆盖标记，
-     * 而多重射击的附加箭是在主箭之后才创建的，因此最终留下标记的是主箭。
+     * 只给齐射里编号 0 的射弹（正前方的主射弹）打上主箭标记，真正绑定发生在
+     * {@code EntityJoinLevelEvent} 里。原版按 创建 → 瞄准（本方法）→ 加入世界 的顺序逐根处理，
+     * 所以标记在加入世界前就已打好；多重射击的附加射弹编号为 1、2…，不带标记。
      */
     @Override
-    protected Projectile createProjectile(Level level, LivingEntity shooter, ItemStack weapon, ItemStack projectile, boolean isCrit) {
-        Projectile fired = super.createProjectile(level, shooter, weapon, projectile, isCrit);
-        fired.getPersistentData().putBoolean(MAIN_ARROW_TAG, true);
-        return fired;
+    protected void shootProjectile(LivingEntity shooter, Projectile projectile, int index, float velocity,
+            float inaccuracy, float angle, LivingEntity target) {
+        super.shootProjectile(shooter, projectile, index, velocity, inaccuracy, angle, target);
+        if (index == 0) {
+            projectile.getPersistentData().putBoolean(MAIN_ARROW_TAG, true);
+        }
     }
 
     public static boolean isMarkedMainArrow(net.minecraft.world.entity.Entity entity) {

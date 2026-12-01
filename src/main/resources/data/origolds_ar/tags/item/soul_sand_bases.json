@@ -1,0 +1,16 @@
+{
+  "values": [
+    "minecraft:sand",
+    "minecraft:red_sand",
+    "minecraft:gravel",
+    "minecraft:dirt",
+    "minecraft:coarse_dirt",
+    "minecraft:rooted_dirt",
+    "minecraft:podzol",
+    "minecraft:mycelium",
+    "minecraft:grass_block",
+    "minecraft:mud",
+    { "id": "minecraft:suspicious_sand", "required": false },
+    { "id": "minecraft:suspicious_gravel", "required": false }
+  ]
+}

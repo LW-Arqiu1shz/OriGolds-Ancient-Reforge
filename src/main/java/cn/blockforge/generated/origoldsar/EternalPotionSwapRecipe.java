@@ -1,6 +1,8 @@
 package cn.blockforge.generated.origoldsar;
 
 import com.mojang.serialization.MapCodec;
+import java.util.Optional;
+import java.util.List;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -19,7 +21,7 @@ import net.minecraft.world.level.Level;
  * 永恒药水换内容配方（工作台无序）：1 瓶永恒药水 + 任意药水 →
  * 内容被替换为新药水的永恒药水（例如：永恒喷溅型迅捷药水 + 滞留抗火药水 → 永恒滞留抗火药水）。
  */
-public final class EternalPotionSwapRecipe extends CustomRecipe {
+public final class EternalPotionSwapRecipe extends ShowcaseRecipe {
     public EternalPotionSwapRecipe() {}
 
     @Override
@@ -57,6 +59,16 @@ public final class EternalPotionSwapRecipe extends CustomRecipe {
     @SuppressWarnings("unchecked")
     public RecipeSerializer<? extends CustomRecipe> getSerializer() {
         return (RecipeSerializer<? extends CustomRecipe>) GeneratedMod.ETERNAL_POTION_SWAP_RECIPE_SERIALIZER.get();
+    }
+
+    /** 配方书示例：永恒药水 + 任意药水 → 换成新药水的永恒药水。 */
+    @Override
+    protected Showcase buildShowcase() {
+        return shapeless(List.of(
+                        Ingredient.of(GeneratedMod.ETERNAL_POTION.get(), GeneratedMod.ETERNAL_SPLASH_POTION.get(),
+                                GeneratedMod.ETERNAL_LINGERING_POTION.get()),
+                        Ingredient.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION)),
+                GeneratedMod.ETERNAL_POTION.get());
     }
 
         private static final EternalPotionSwapRecipe INSTANCE = new EternalPotionSwapRecipe();

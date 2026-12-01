@@ -1,9 +1,12 @@
 package cn.blockforge.generated.origoldsar;
 
+import java.util.function.Predicate;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -11,13 +14,15 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingGetProjectileEvent;
 
 /**
- * 让虚空箭匣充当“永不消耗的箭袋”：弓/弩询问弹药时，如果玩家身上没有任何真正的箭矢，
- * 就向箭匣借一根内容箭矢。原版消耗弹药是按“物品栏里那个堆栈对象本身”扣除的，
- * 而这里给出的是游离副本且箭匣物品不是箭，因此箭匣与内容箭矢都不会被消耗。
- *
- * <p>借出的箭矢会带上原版 {@link DataComponents#INTANGIBLE_PROJECTILE} 组件——
- * 这正是无限附魔/创造模式弹药使用的标记，箭实体生成时会据此把拾取模式设为
- * {@code CREATIVE_ONLY}，所以从箭匣射出的箭与无限附魔射出的箭一样无法在生存模式被捡起。
+ * 玩家弓/弩取弹药的统一规则（1.3.2）：
+ * <ul>
+ *   <li>查找顺序：副手 → 异界行囊 1~9 格 → 快捷栏 1~9 格 → 背包 1~27 格，取最靠前的一个，
+ *       不管是普通箭、药水箭还是烟花火箭；</li>
+ *   <li>弩（含钩爪弩炮）背包里的烟花火箭也能用（原版只认手上的烟花）；</li>
+ *   <li>虚空箭袋按它装的东西算：借出一个游离副本，箭袋和内容物都不消耗。
+ *       借出的箭带 {@link DataComponents#INTANGIBLE_PROJECTILE}，射出后和无限附魔的箭一样捡不起来。</li>
+ * </ul>
+ * 什么都没找到时保留原版结果（创造模式的默认箭）。
  */
 @EventBusSubscriber(modid = GeneratedMod.MOD_ID)
 public final class VoidQuiverEvents {
@@ -25,57 +30,61 @@ public final class VoidQuiverEvents {
 
     @SubscribeEvent
     public static void onGetProjectile(LivingGetProjectileEvent event) {
-        if (!event.getProjectileItemStack().isEmpty()) {
-            return;
-        }
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }
-        ItemStack quiver = findQuiver(player);
-        if (quiver.isEmpty()) {
-            return;
-        }
-        ItemStack projectile = VoidQuiverItem.arrowOf(quiver);
-        if (VoidQuiverItem.isArrow(projectile)) {
-            ItemStack borrowed = projectile.copyWithCount(1);
-            borrowed.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
-            event.setProjectileItemStack(borrowed);
-        } else if (VoidQuiverItem.isFireworkRocket(projectile)) {
-            lendFirework(event, projectile);
-        }
-    }
-
-    /**
-     * 1.2.0 起箭匣也可封装烟花：只有当"武器自己认可该弹药"（弩的
-     * {@link net.minecraft.world.item.ProjectileWeaponItem#getAllSupportedProjectiles}）时
-     * 才借出，弓或其它武器不受影响。借出的是数量 1 的游离副本，箭匣不被消耗。
-     */
-    private static void lendFirework(LivingGetProjectileEvent event, ItemStack firework) {
         ItemStack weapon = event.getProjectileWeaponItemStack();
-        if (!(weapon.getItem() instanceof ProjectileWeaponItem weaponItem)) {
+        Predicate<ItemStack> supported;
+        if (weapon.getItem() instanceof CrossbowItem) {
+            supported = ProjectileWeaponItem.ARROW_OR_FIREWORK;
+        } else if (weapon.getItem() instanceof BowItem bow) {
+            supported = bow.getAllSupportedProjectiles(weapon);
+        } else {
             return;
         }
-        if (!weaponItem.getAllSupportedProjectiles(weapon).test(firework)) {
-            return;
+        ItemStack chosen = pick(player, supported);
+        if (!chosen.isEmpty()) {
+            event.setProjectileItemStack(chosen);
         }
-        event.setProjectileItemStack(firework.copyWithCount(1));
     }
 
-    private static ItemStack findQuiver(Player player) {
-        Inventory inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack.is(GeneratedMod.VOID_QUIVER.get())) {
-                return stack;
-            }
+    private static ItemStack pick(Player player, Predicate<ItemStack> supported) {
+        ItemStack found = check(player.getOffhandItem(), supported);
+        if (!found.isEmpty()) {
+            return found;
         }
-        // 装备着的异界行囊算作物品栏的延伸。
         for (ItemStack stack : cn.blockforge.generated.origoldsar.purse.PurseData.contents(player)) {
-            if (stack.is(GeneratedMod.VOID_QUIVER.get())) {
-                return stack;
+            found = check(stack, supported);
+            if (!found.isEmpty()) {
+                return found;
             }
         }
-        ItemStack offhand = player.getOffhandItem();
-        return offhand.is(GeneratedMod.VOID_QUIVER.get()) ? offhand : ItemStack.EMPTY;
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < 36; slot++) {
+            found = check(inventory.getItem(slot), supported);
+            if (!found.isEmpty()) {
+                return found;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** 这一格能当弹药就返回要用的堆栈：真弹药返回它本身（会被消耗），虚空箭袋返回借出的副本。 */
+    private static ItemStack check(ItemStack stack, Predicate<ItemStack> supported) {
+        if (stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.is(GeneratedMod.VOID_QUIVER.get())) {
+            ItemStack content = VoidQuiverItem.arrowOf(stack);
+            if (content.isEmpty() || !supported.test(content)) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack borrowed = content.copyWithCount(1);
+            if (VoidQuiverItem.isArrow(content)) {
+                borrowed.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
+            }
+            return borrowed;
+        }
+        return supported.test(stack) ? stack : ItemStack.EMPTY;
     }
 }

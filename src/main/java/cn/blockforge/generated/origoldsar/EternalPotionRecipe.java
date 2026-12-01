@@ -1,6 +1,10 @@
 package cn.blockforge.generated.origoldsar;
 
 import com.mojang.serialization.MapCodec;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.Items;
+import java.util.Optional;
+import java.util.List;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -17,7 +21,7 @@ import net.minecraft.world.level.Level;
  * 永恒药水的合成配方：以「+」形摆放 4 个魔金之核（origolds:magigold_core），
  * 中心放任意药水（饮用/喷溅/滞留，含水瓶等无效果药水）。
  */
-public final class EternalPotionRecipe extends CustomRecipe {
+public final class EternalPotionRecipe extends ShowcaseRecipe {
     public EternalPotionRecipe() {}
 
     @Override
@@ -52,6 +56,18 @@ public final class EternalPotionRecipe extends CustomRecipe {
     @SuppressWarnings("unchecked")
     public RecipeSerializer<? extends CustomRecipe> getSerializer() {
         return (RecipeSerializer<? extends CustomRecipe>) GeneratedMod.ETERNAL_POTION_RECIPE_SERIALIZER.get();
+    }
+
+    /** 配方书示例：「+」形 4 个魔金之核，中间任意药水。 */
+    @Override
+    protected Showcase buildShowcase() {
+        return magigoldCore().map(core -> {
+            Optional<Ingredient> c = Optional.of(core);
+            Optional<Ingredient> potion = Optional.of(Ingredient.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION));
+            Optional<Ingredient> none = Optional.empty();
+            return shaped(List.of(none, c, none, c, potion, c, none, c, none),
+                    GeneratedMod.ETERNAL_POTION.get());
+        }).orElse(Showcase.NONE);
     }
 
         private static final EternalPotionRecipe INSTANCE = new EternalPotionRecipe();
