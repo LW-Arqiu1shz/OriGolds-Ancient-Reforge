@@ -18,6 +18,7 @@ public final class VolunteerDummyClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(GeneratedMod.VOLUNTEER_DUMMY_TYPE.get(), VolunteerDummyRenderer::new);
+        event.registerEntityRenderer(GeneratedMod.UNVOLUNTEER_DUMMY_TYPE.get(), UnvolunteerDummyRenderer::new);
         event.registerEntityRenderer(GeneratedMod.SELF_CIRCULATING_BOTTLE_ENTITY.get(), ThrownItemRenderer::new);
     }
 }

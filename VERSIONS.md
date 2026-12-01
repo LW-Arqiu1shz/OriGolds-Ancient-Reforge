@@ -4,6 +4,17 @@
 `1.21.1NeoForge`（Java 21）、`26.1.2NeoForge`、`26.3NeoForge`（Java 25，ModDev 2.0.148）。每套各自 `gradle build`，
 jar 在各自的 `build\libs\`，文件名带 `-rN`、mods.toml 里的版本号不带。下文里 `/`（仓库根）、`mc26.3/` 是旧平台的布局，已不再使用。
 
+1.3.1（1.21.1 r207 / 26.x r36）：
+- 新配方 `recipe/experience_bottle.json`（无序：水瓶用 NeoForge `components` 原料限定 `potion_contents` = water，喷溅/滞留水瓶不行）、
+  `recipe/totem_of_undying.json`（有序 `IGI / EBE / _E_`：金锭 金块 金锭 / 绿宝石 绿宝石块 绿宝石 / 空 绿宝石 空）、
+  `recipe/soul_sand.json`（无序：紫水晶碎片 + 泥土）。
+  1.21.1 的一键摆放放不进带组件的药水（原版按物品 id 找格子），药水要自己放；26.x 没这个问题。
+- `advancement/gold_ingot_unlock.json` 的奖励改成本模组全部配方（拿到金锭就解锁）。
+- 新基类 `ShowcaseRecipe`：虚空箭袋、虚空箭袋换内容、永恒药水、永恒药水换内容四个自定义配方不再是「特殊配方」，配方书能显示、一键摆放
+  （示例：普通箭 / 4 根光灵箭 / 任意药水）。1.21.1 靠 `isSpecial=false` + 九格 `getIngredients`（空格 `Ingredient.EMPTY`）+ 改写 `isIncomplete`；
+  26.x 靠 `placementInfo()` + `display()`（`ShapedCraftingRecipeDisplay` / `ShapelessCraftingRecipeDisplay`），魔金之核缺失时退回特殊配方。
+  碎裂古金零件、特性提取、特性移除要看具体的镀金装备，没法给固定示例，仍是特殊配方、不进配方书。
+
 1.3.0（1.21.1 r205 / 26.x r34；r203 / r32 是第一版）：
 - r205 / r34：行囊改成能放的方块 `otherworld_purse`（`purse/OtherworldPurseBlock` + `OtherworldPurseBlockEntity`，物品改继承 BlockItem）。
   只有 Shift+右键才放（`useOn` 不按 Shift 返回 PASS → 走 `use` 开界面）；方块实体存整个行囊 ItemStack，挖掉 / 被移除时原样掉出

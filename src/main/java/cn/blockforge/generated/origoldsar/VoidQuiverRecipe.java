@@ -1,6 +1,10 @@
 package cn.blockforge.generated.origoldsar;
 
 import com.mojang.serialization.MapCodec;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.Items;
+import java.util.Optional;
+import java.util.List;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -19,7 +23,7 @@ import net.neoforged.neoforge.common.Tags;
  * 【箭矢 魔金之核 箭矢 / 魔金之核 箱子或木桶 魔金之核 / 箭矢 魔金之核 箭矢】，
  * 四角必须是 4 根同种类箭矢（含药水箭、光灵箭等），中心为任意箱子或木桶。
  */
-public final class VoidQuiverRecipe extends CustomRecipe {
+public final class VoidQuiverRecipe extends ShowcaseRecipe {
     public VoidQuiverRecipe() {}
 
     private static boolean isContainer(ItemStack stack) {
@@ -66,6 +70,18 @@ public final class VoidQuiverRecipe extends CustomRecipe {
     @SuppressWarnings("unchecked")
     public RecipeSerializer<? extends CustomRecipe> getSerializer() {
         return (RecipeSerializer<? extends CustomRecipe>) GeneratedMod.VOID_QUIVER_RECIPE_SERIALIZER.get();
+    }
+
+    /** 配方书示例：四角 4 根普通箭，四边 4 个魔金之核，中间箱子或木桶。 */
+    @Override
+    protected Showcase buildShowcase() {
+        return magigoldCore().map(core -> {
+            Optional<Ingredient> arrow = Optional.of(Ingredient.of(Items.ARROW));
+            Optional<Ingredient> c = Optional.of(core);
+            Optional<Ingredient> box = Optional.of(Ingredient.of(Items.CHEST, Items.TRAPPED_CHEST, Items.BARREL));
+            return shaped(List.of(arrow, c, arrow, c, box, c, arrow, c, arrow),
+                    GeneratedMod.VOID_QUIVER.get());
+        }).orElse(Showcase.NONE);
     }
 
         private static final VoidQuiverRecipe INSTANCE = new VoidQuiverRecipe();

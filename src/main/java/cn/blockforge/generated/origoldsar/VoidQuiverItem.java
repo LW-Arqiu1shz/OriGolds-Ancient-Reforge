@@ -1,6 +1,15 @@
 package cn.blockforge.generated.origoldsar;
 
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -68,6 +77,32 @@ public final class VoidQuiverItem extends Item {
         ItemStack arrow = arrowOf(stack);
         if (!arrow.isEmpty()) {
             arrow.getItem().appendHoverText(arrow, context, display, tooltipComponents, tooltipFlag);
+            // 内容物自己的提示（烟花的飞行时间和烟火之星、药水箭的效果）来自数据组件，要单独加上
+            arrow.addToTooltip(DataComponents.FIREWORKS, context, TooltipDisplay.DEFAULT, tooltipComponents, tooltipFlag);
+            arrow.addToTooltip(DataComponents.POTION_CONTENTS, context, TooltipDisplay.DEFAULT, tooltipComponents, tooltipFlag);
         }
+    }
+
+    /** 装着烟花火箭时，对着方块右键像普通烟花一样放出去，箭袋和烟花都不消耗。 */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        ItemStack firework = arrowOf(context.getItemInHand());
+        if (!isFireworkRocket(firework)) {
+            return InteractionResult.PASS;
+        }
+        Player player = context.getPlayer();
+        if (player != null && player.isFallFlying()) {
+            return InteractionResult.PASS;
+        }
+        if (context.getLevel() instanceof ServerLevel serverLevel) {
+            Vec3 click = context.getClickLocation();
+            Direction face = context.getClickedFace();
+            ItemStack launched = firework.copyWithCount(1);
+            Projectile.spawnProjectile(new FireworkRocketEntity(serverLevel, player,
+                    click.x + face.getStepX() * 0.15,
+                    click.y + face.getStepY() * 0.15,
+                    click.z + face.getStepZ() * 0.15, launched), serverLevel, launched);
+        }
+        return InteractionResult.SUCCESS;
     }
 }

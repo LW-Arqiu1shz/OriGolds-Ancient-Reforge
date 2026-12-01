@@ -16,7 +16,7 @@ config="origolds_ar.mixins.json"
 [[dependencies.${mod_id}]]
 modId="origolds"
 type="required"
-versionRange="[1.0.0,)"
+versionRange="[1.1.4,)"
 ordering="AFTER"
 side="BOTH"
 [[dependencies.${mod_id}]]

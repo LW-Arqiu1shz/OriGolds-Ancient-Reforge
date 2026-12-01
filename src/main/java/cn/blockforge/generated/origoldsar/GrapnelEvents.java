@@ -3,6 +3,7 @@ package cn.blockforge.generated.origoldsar;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
@@ -40,11 +41,17 @@ public final class GrapnelEvents {
         if (!(projectile.getOwner() instanceof ServerPlayer player)) {
             return;
         }
+        // 烟花火箭没有 firedFromWeapon，靠钩爪弩炮 createProjectile 打的标记识别（1.3.2）。
+        // 钩爪目标在爆炸时才确定，见 CrossbowRocketEvents.onLeave（读父模组写的 Exploded）→ GrapnelManager.recordRocketExplosion。
+        if (projectile instanceof FireworkRocketEntity rocket && GrapnelBallista.isMarkedMainArrow(rocket)) {
+            GrapnelManager.bind(player.getUUID(), rocket.getUUID(), rocket.position());
+            GrapnelBallista.clearMainArrowMark(rocket);
+            return;
+        }
         if (!weaponOf(projectile).is(GeneratedMod.GRAPNEL_BALLISTA.get())) {
             return;
         }
-        // 主箭是同一轮射击中最后被打上标记的那根：多重射击的附加箭是在主箭之后创建的，
-        // 会把标记覆盖掉，于是最终只剩主箭带标记。
+        // 只有齐射编号 0 的主箭带标记（GrapnelBallista.shootProjectile），多重射击的附加箭不绑定。
         if (projectile instanceof AbstractArrow arrow && GrapnelBallista.isMarkedMainArrow(arrow)) {
             GrapnelManager.bind(player.getUUID(), arrow.getUUID(), arrow.position());
         }
