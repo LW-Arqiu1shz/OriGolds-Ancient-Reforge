@@ -19,7 +19,7 @@ import net.minecraft.world.level.Level;
  * 永恒药水换内容配方（工作台无序）：1 瓶永恒药水 + 任意药水 →
  * 内容被替换为新药水的永恒药水（例如：永恒喷溅型迅捷药水 + 滞留抗火药水 → 永恒滞留抗火药水）。
  */
-public final class EternalPotionSwapRecipe extends CustomRecipe {
+public final class EternalPotionSwapRecipe extends ShowcaseRecipe {
     public EternalPotionSwapRecipe() {
         super(CraftingBookCategory.MISC);
     }

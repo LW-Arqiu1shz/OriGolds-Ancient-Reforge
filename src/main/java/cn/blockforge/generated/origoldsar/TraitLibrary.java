@@ -124,10 +124,12 @@ public final class TraitLibrary {
 
         for (int i = 0; i < selectedTraits.length; i++) {
             tiers[i] = randomTier(random);
-            hasEpic |= tiers[i] == 2;
+            hasEpic |= tiers[i] >= 2;
         }
+        // 保底至少一条史诗或以上：一条都没有时随机挑一条升上去（这时所有词条都低于史诗，只会升不会降），
+        // 升到史诗还是传说按原来 20:10 的比例。
         if (!hasEpic && selectedTraits.length > 0) {
-            tiers[random.nextInt(selectedTraits.length)] = 2;
+            tiers[random.nextInt(selectedTraits.length)] = random.nextInt(3) < 2 ? 2 : 3;
         }
         for (int i = 0; i < selectedTraits.length; i++) {
             values[i] = randomValueInTier(random, selectedTraits[i], tiers[i]);

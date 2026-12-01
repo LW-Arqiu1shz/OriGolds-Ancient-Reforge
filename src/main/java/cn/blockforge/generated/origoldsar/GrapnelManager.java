@@ -53,6 +53,10 @@ public final class GrapnelManager {
     private static final int PULL_PLAYER_TO_POINT = 1;
     private static final int PULL_PLAYER_TO_ENTITY = 2;
     private static final int PULL_MOBS_TO_PLAYER = 3;
+    /** 钩到方块拉过去之后挂在墙上（1.3.2）：关掉重力、锁住位置，潜行松手、跳跃跳开。 */
+    private static final int PULL_HANG = 4;
+    /** 挂墙时记在玩家身上的标记：下线再上线、或者任何途径结束挂墙后，靠它把重力还回去。 */
+    private static final String HANG_TAG = "origolds_ar_grapnel_hang";
 
     private static final Map<UUID, BindState> BINDS = new HashMap<>();
     private static final Map<UUID, PullState> PULLS = new HashMap<>();
@@ -78,6 +82,10 @@ public final class GrapnelManager {
         int type;
         Vec3 targetPos;
         UUID targetEntity;
+        /** 拉人时的“发射高度”：脚底到弩箭出膛处的高度。钩点减去它就是脚该去的位置，这样是平移过去。 */
+        double launchHeight;
+        Vec3 lastPlayerPos;
+        int stuckTicks;
         final Map<UUID, Vec3> mobTargets = new HashMap<>();
     }
 
@@ -116,6 +124,24 @@ public final class GrapnelManager {
         }
         state.hitMobs.add(target.getUUID());
         state.lastMobPos.put(target.getUUID(), target.position());
+    }
+
+    /**
+     * 钩爪弩炮射出的烟花爆炸了（1.3.2）：命中生物时钩那只生物（主目标），
+     * 命中方块时钩爆炸点。烟花飞满 128 格熄灭则算没钩到。
+     */
+    public static void recordRocketExplosion(UUID playerId, UUID rocketId, Vec3 pos, UUID targetId, Vec3 targetPos) {
+        BindState state = BINDS.get(playerId);
+        if (state == null || !rocketId.equals(state.arrow)) {
+            return;
+        }
+        state.lastPos = pos;
+        if (targetId != null) {
+            state.hitMobs.add(targetId);
+            state.lastMobPos.put(targetId, targetPos);
+        } else {
+            state.hitBlock = true;
+        }
     }
 
     private static ServerLevel serverLevel(Player player) {
@@ -160,6 +186,7 @@ public final class GrapnelManager {
      */
     public static void dropPull(Player player) {
         PULLS.remove(player.getUUID());
+        releaseHang(player);
         // 下车即停：清掉本 tick 已被拖动赋予的速度，避免惯性继续滑行。
         player.setDeltaMovement(0.0D, player.getDeltaMovement().y, 0.0D);
         player.fallDistance = 0.0F;
@@ -279,9 +306,80 @@ public final class GrapnelManager {
             pull.targetPos = first.position();
         } else {
             pull.type = PULL_PLAYER_TO_POINT;
-            pull.targetPos = state.lastPos != null ? state.lastPos : player.position();
+            // 钩点是在“发射高度”命中的；脚要去的是钩点往下一个发射高度，玩家才是平着飞过去的。
+            pull.launchHeight = player.getEyeHeight() - 0.15D;
+            pull.targetPos = state.lastPos != null
+                    ? reachableSpot(level, player, state.lastPos.subtract(0.0D, pull.launchHeight, 0.0D), pull.launchHeight)
+                    : player.position();
         }
         PULLS.put(player.getUUID(), pull);
+    }
+
+    /**
+     * 脚要去的理想位置可能卡在方块里（比如平射时箭插在前方地上，理想位置在地板下面）。
+     * 这时找离它最近、人站得下、而且从玩家这边看得到的位置：先在同一 xz 上下找（插地上就落在那一格的地面上），
+     * 再沿着来的方向往回退（插墙上就停在墙前），取离理想位置更近的那个。都找不到就还用理想位置。
+     */
+    private static Vec3 reachableSpot(ServerLevel level, ServerPlayer player, Vec3 ideal, double launchHeight) {
+        if (standsAt(level, player, ideal)) {
+            return ideal;
+        }
+        Vec3 column = null;
+        for (int i = 1; i <= 60 && column == null; i++) {
+            for (int sign = 1; sign >= -1; sign -= 2) {
+                Vec3 spot = ideal.add(0.0D, sign * i * 0.05D, 0.0D);
+                if (standsAt(level, player, spot) && visible(level, player, spot, launchHeight)) {
+                    column = sign > 0 ? settle(level, player, spot, spot.y - 0.05D) : spot;
+                    break;
+                }
+            }
+        }
+        Vec3 back = player.position().subtract(ideal);
+        Vec3 retreat = null;
+        if (back.lengthSqr() > 1.0E-6D) {
+            back = back.normalize();
+            for (int i = 1; i <= 100; i++) {
+                Vec3 spot = ideal.add(back.scale(i * 0.02D));
+                if (standsAt(level, player, spot) && visible(level, player, spot, launchHeight)) {
+                    retreat = spot;
+                    break;
+                }
+            }
+        }
+        if (column == null) {
+            return retreat != null ? retreat : ideal;
+        }
+        if (retreat == null) {
+            return column;
+        }
+        return column.distanceToSqr(ideal) <= retreat.distanceToSqr(ideal) ? column : retreat;
+    }
+
+    /** 往上找到的位置离地面还差一点（步长 0.05），二分往下贴到地面上，免得悬在半空。 */
+    private static Vec3 settle(ServerLevel level, ServerPlayer player, Vec3 free, double blockedY) {
+        double lo = blockedY;
+        double hi = free.y;
+        for (int i = 0; i < 12; i++) {
+            double mid = (lo + hi) * 0.5D;
+            if (standsAt(level, player, new Vec3(free.x, mid, free.z))) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        return new Vec3(free.x, hi, free.z);
+    }
+
+    private static boolean standsAt(ServerLevel level, ServerPlayer player, Vec3 feet) {
+        return level.noCollision(player, player.getBoundingBox().move(feet.subtract(player.position())));
+    }
+
+    /** 从玩家出膛处到候选位置的出膛处没有方块挡着（免得被拉穿地板、落进下面的洞里）。 */
+    private static boolean visible(ServerLevel level, ServerPlayer player, Vec3 feet, double launchHeight) {
+        Vec3 from = player.position().add(0.0D, launchHeight, 0.0D);
+        Vec3 to = feet.add(0.0D, launchHeight, 0.0D);
+        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
+                .getType() == HitResult.Type.MISS;
     }
 
     private static LivingEntity firstLivingHit(ServerLevel level, BindState state) {
@@ -312,6 +410,10 @@ public final class GrapnelManager {
 
     public static void tickPull(ServerPlayer player) {
         PullState pull = PULLS.get(player.getUUID());
+        if ((pull == null || pull.type != PULL_HANG) && player.getPersistentData().contains(HANG_TAG)) {
+            // 挂墙已经结束（换维度、射新箭、下线重进……），把重力还给玩家。
+            releaseHang(player);
+        }
         if (pull == null) {
             return;
         }
@@ -322,6 +424,8 @@ public final class GrapnelManager {
         }
         if (pull.type == PULL_MOBS_TO_PLAYER) {
             tickPullMobs(player, level, pull);
+        } else if (pull.type == PULL_HANG) {
+            tickHang(player, pull);
         } else {
             tickPullPlayer(player, level, pull);
         }
@@ -346,17 +450,22 @@ public final class GrapnelManager {
         AABB targetBox = new AABB(
                 target.x - 0.3D, target.y - 0.3D, target.z - 0.3D,
                 target.x + 0.3D, target.y + 0.3D, target.z + 0.3D);
-        if (playerBox.intersects(targetBox)) {
-            // 碰撞箱接触：传送到目标位置并解除钩爪控制。
-            player.teleportTo(target.x, target.y, target.z);
-            PULLS.remove(player.getUUID());
-            return;
-        }
-
         Vec3 direction = target.subtract(player.position());
         double distance = direction.length();
-        if (distance < 1.0E-4D) {
-            PULLS.remove(player.getUUID());
+        if (playerBox.intersects(targetBox) || distance < 1.0E-4D) {
+            // 碰撞箱接触：到了。
+            arrive(player, level, pull, target);
+            return;
+        }
+        // 被墙顶住、几 tick 没动了，而且离钩点已经很近：也算到了（斜着撞上墙时碰撞箱可能够不着钩点）。
+        if (pull.lastPlayerPos != null && player.position().distanceToSqr(pull.lastPlayerPos) < 0.0025D) {
+            pull.stuckTicks++;
+        } else {
+            pull.stuckTicks = 0;
+        }
+        pull.lastPlayerPos = player.position();
+        if (pull.stuckTicks >= 5 && distance < 2.5D) {
+            arrive(player, level, pull, target);
             return;
         }
         double step = Math.min(PULL_PLAYER_SPEED, distance);
@@ -364,12 +473,93 @@ public final class GrapnelManager {
         // 被方块挡住：逐步缩短本 tick 的位移，停在方块前并结束拖拽。
         Vec3 allowed = clipByBlock(level, player, motion);
         if (allowed == null) {
-            PULLS.remove(player.getUUID());
+            if (distance < 2.5D) {
+                arrive(player, level, pull, target);
+            } else {
+                PULLS.remove(player.getUUID());
+            }
             return;
         }
         player.setDeltaMovement(allowed);
         player.fallDistance = 0.0F;
         player.hurtMarked = true;
+    }
+
+    /**
+     * 拉到了：落在钩点旁边一个不卡进方块的位置（以前直接传送到钩点，半个身子在墙里会窒息）。
+     * 钩的是方块、而且脚下悬空，就挂在墙上；否则结束拖拽。
+     */
+    private static void arrive(ServerPlayer player, ServerLevel level, PullState pull, Vec3 target) {
+        Vec3 spot = pull.type == PULL_PLAYER_TO_ENTITY ? target : freeSpot(level, player, target);
+        player.teleportTo(spot.x, spot.y, spot.z);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.hurtMarked = true;
+        player.resetFallDistance();
+        BindState bind = BINDS.get(player.getUUID());
+        boolean hookedBlock = pull.type == PULL_PLAYER_TO_POINT && bind != null && bind.hitBlock && bind.hitMobs.isEmpty();
+        AABB box = player.getBoundingBox().move(spot.subtract(player.position()));
+        boolean standing = !level.noCollision(player, box.move(0.0D, -0.05D, 0.0D));
+        if (!hookedBlock || standing) {
+            PULLS.remove(player.getUUID());
+            return;
+        }
+        PullState hang = new PullState();
+        hang.type = PULL_HANG;
+        hang.targetPos = spot;
+        PULLS.put(player.getUUID(), hang);
+        player.setNoGravity(true);
+        player.getPersistentData().putBoolean(HANG_TAG, true);
+    }
+
+    /** 从钩点往玩家来的方向一点点退，找到第一个碰撞箱不卡方块的位置。 */
+    private static Vec3 freeSpot(ServerLevel level, ServerPlayer player, Vec3 target) {
+        Vec3 back = player.position().subtract(target);
+        back = back.lengthSqr() < 1.0E-6D ? Vec3.ZERO : back.normalize();
+        AABB here = player.getBoundingBox();
+        for (int i = 0; i <= 100; i++) {
+            Vec3 spot = target.add(back.scale(i * 0.02D));
+            if (level.noCollision(player, here.move(spot.subtract(player.position())))) {
+                return spot;
+            }
+        }
+        return player.position();
+    }
+
+    /** 挂在墙上：潜行松手；往上跳就跳开；其它移动都锁回挂点。 */
+    private static void tickHang(ServerPlayer player, PullState hang) {
+        Vec3 spot = hang.targetPos;
+        if (player.isShiftKeyDown() || player.getY() > spot.y + 0.25D) {
+            PULLS.remove(player.getUUID());
+            releaseHang(player);
+            return;
+        }
+        player.setNoGravity(true);
+        player.resetFallDistance();
+        if (player.position().distanceToSqr(spot) > 0.01D) {
+            player.teleportTo(spot.x, spot.y, spot.z);
+            player.setDeltaMovement(Vec3.ZERO);
+            player.hurtMarked = true;
+        }
+    }
+
+    private static void releaseHang(Player player) {
+        if (player.getPersistentData().contains(HANG_TAG)) {
+            player.getPersistentData().remove(HANG_TAG);
+            player.setNoGravity(false);
+            player.resetFallDistance();
+        }
+    }
+
+    /** 挂墙位置（脚底），没挂着时返回 {@code null}。 */
+    public static Vec3 hangPosition(UUID playerId) {
+        PullState pull = PULLS.get(playerId);
+        return pull != null && pull.type == PULL_HANG ? pull.targetPos : null;
+    }
+
+    /** 当前是否挂在墙上（自测和外部查询用）。 */
+    public static boolean isHanging(UUID playerId) {
+        PullState pull = PULLS.get(playerId);
+        return pull != null && pull.type == PULL_HANG;
     }
 
     private static void tickPullMobs(ServerPlayer player, ServerLevel level, PullState pull) {
@@ -404,21 +594,33 @@ public final class GrapnelManager {
     }
 
     /**
-     * 本 tick 位移能否通过：整段被挡时不断对半缩短，直到找出不穿墙的最大位移。
-     * 返回 {@code null} 表示整体被挡住（一步都走不了），需要结束拖拽。
+     * 本 tick 位移能否通过（按玩家碰撞箱检查）。斜着撞上方块时试试只走水平或只走竖直，贴着方块滑过去；
+     * 还不行就对半缩短。返回 {@code null} 表示一步都走不了，需要结束拖拽。
      */
     private static Vec3 clipByBlock(ServerLevel level, Player player, Vec3 motion) {
         Vec3 step = motion;
         for (int i = 0; i < 8; i++) {
-            Vec3 from = player.position();
-            Vec3 to = from.add(step);
-            HitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            if (hit.getType() == HitResult.Type.MISS) {
-                return step;
+            Vec3 flat = new Vec3(step.x, 0.0D, step.z);
+            Vec3 up = new Vec3(0.0D, step.y, 0.0D);
+            for (Vec3 candidate : new Vec3[]{step, flat, up}) {
+                if (candidate.lengthSqr() > 1.0E-8D && pathFree(level, player, candidate)) {
+                    return candidate;
+                }
             }
             step = step.scale(0.5D);
         }
         return null;
+    }
+
+    private static boolean pathFree(ServerLevel level, Player player, Vec3 motion) {
+        int parts = Math.max(1, (int) Math.ceil(motion.length() / 0.25D));
+        AABB box = player.getBoundingBox();
+        for (int k = 1; k <= parts; k++) {
+            if (!level.noCollision(player, box.move(motion.scale((double) k / parts)))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void message(ServerPlayer player, String key) {

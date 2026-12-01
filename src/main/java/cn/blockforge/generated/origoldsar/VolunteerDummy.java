@@ -18,6 +18,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -280,6 +281,31 @@ public class VolunteerDummy extends Villager {
         return InteractionResult.PASS;
     }
 
+    /** 拆掉时返还的物品。 */
+    protected net.minecraft.world.item.Item dismantleItem() {
+        return GeneratedMod.VOLUNTEER_DUMMY.get();
+    }
+
+    /**
+     * 被闪电劈中（1.3.2）：原版村民会变成普通女巫，测伤功能就没了。
+     * 这里改成变成「测伤不愿者」，装备和随身物品一起带过去，任何难度都会变。
+     */
+    @Override
+    public void thunderHit(ServerLevel level, LightningBolt bolt) {
+        UnvolunteerDummy witch = this.convertTo(GeneratedMod.UNVOLUNTEER_DUMMY_TYPE.get(), true);
+        if (witch != null) {
+            witch.setPersistenceRequired();
+            moveInventory(witch);
+        }
+    }
+
+    private void moveInventory(VolunteerDummy target) {
+        SimpleContainer from = this.getInventory();
+        for (int i = 0; i < from.getContainerSize(); i++) {
+            target.getInventory().setItem(i, from.removeItemNoUpdate(i));
+        }
+    }
+
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (player.isSecondaryUseActive()) {
@@ -355,7 +381,7 @@ public class VolunteerDummy extends Villager {
                 inventory.setItem(i, ItemStack.EMPTY);
             }
         }
-        ItemStack returned = new ItemStack(GeneratedMod.VOLUNTEER_DUMMY.get());
+        ItemStack returned = new ItemStack(dismantleItem());
         player.getInventory().add(returned);
         if (!returned.isEmpty()) {
             this.spawnAtLocation(returned);

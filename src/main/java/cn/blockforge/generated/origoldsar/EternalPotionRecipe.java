@@ -20,7 +20,7 @@ import net.minecraft.world.level.Level;
  * 永恒药水的合成配方：以「+」形摆放 4 个魔金之核（origolds:magigold_core），
  * 中心放任意药水（饮用/喷溅/滞留，含水瓶等无效果药水）。
  */
-public final class EternalPotionRecipe extends CustomRecipe {
+public final class EternalPotionRecipe extends ShowcaseRecipe {
     private static final Ingredient CORE = BuiltInRegistries.ITEM
             .getOptional(ResourceLocation.fromNamespaceAndPath("origolds", "magigold_core"))
             .<Ingredient>map(Ingredient::of)
@@ -65,15 +65,13 @@ public final class EternalPotionRecipe extends CustomRecipe {
 
     @Override
     public NonNullList<Ingredient> getIngredients() {
-        NonNullList<Ingredient> ingredients = NonNullList.create();
-        ingredients.add(Ingredient.of(
+        // 配方书示例（3×3 九格）：「+」形魔金之核，中间任意药水。
+        Ingredient potion = Ingredient.of(
                 net.minecraft.world.item.Items.POTION,
                 net.minecraft.world.item.Items.SPLASH_POTION,
-                net.minecraft.world.item.Items.LINGERING_POTION));
-        for (int i = 0; i < 4; i++) {
-            ingredients.add(CORE);
-        }
-        return ingredients;
+                net.minecraft.world.item.Items.LINGERING_POTION);
+        Ingredient none = Ingredient.EMPTY;
+        return NonNullList.of(Ingredient.EMPTY, none, CORE, none, CORE, potion, CORE, none, CORE, none);
     }
 
     @Override

@@ -33,7 +33,7 @@
   - **虹吸符文**：攻击命中回复最大生命的 5%（暴击 7.5%），每 0.45 秒最多一次。
   - **野兽符文**拥有四枚符文的全部能力；**永夜擢升之证**拥有暗影勋章和野兽符文的全部能力。
 - **永不消耗的道具**
-  - **永恒药水**（饮用 / 喷溅 / 滞留）：效果和合成用的药水相同，用完不消耗，冷却 10 秒（滞留型 20 秒）。
+  - **永恒药水**（饮用 / 喷溅 / 滞留）：效果和合成用的药水相同，用完不消耗，冷却 30 秒（滞留型 60 秒）。
   - **终末之影珍珠**：不消耗的末影珍珠，冷却 10 秒。
   - **复苏图腾**：不消耗的不死图腾，放在背包任意位置都会触发，冷却 180 秒。
   - **虚空箭袋**：装入一种箭矢（或烟花火箭），当作无限的那种箭使用。
@@ -98,7 +98,7 @@ This is an add-on for [OriGolds](https://github.com/LW-Arqiu1shz/OriGolds) (金�
   - **Siphon Rune**: hits heal 5% of your max health (7.5% on a crit), at most once every 0.45 s.
   - The **Beast Rune** has all four runes' abilities; the **Evernight Ascension Emblem** has everything the Shadow Medallion and Beast Rune have.
 - **Never-consumed items**
-  - **Eternal Potions** (drinkable / splash / lingering): same effect as the potion used to craft them, never used up; 10 s cooldown (20 s for lingering).
+  - **Eternal Potions** (drinkable / splash / lingering): same effect as the potion used to craft them, never used up; 30 s cooldown (60 s for lingering).
   - **Finis Pearl**: an Ender Pearl that is never used up; 10 s cooldown.
   - **Totem of Resurrection**: a Totem of Undying that is never used up and works from anywhere in your inventory; 180 s cooldown.
   - **Void Quiver**: holds one kind of arrow (or firework rocket) and acts as an endless supply of it.

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "minecraft:amethyst_shard"
+    },
+    {
+      "tag": "origolds_ar:soul_sand_bases"
+    }
+  ],
+  "result": {
+    "id": "minecraft:soul_sand",
+    "count": 1
+  }
+}

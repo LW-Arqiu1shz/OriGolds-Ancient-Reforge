@@ -69,6 +69,8 @@ public final class GeneratedMod {
 
     /** 测伤志愿者：放置后生成一只没有 AI 的村民，不可击败、可用发射器穿甲并显示 DPS。 */
     public static final DeferredItem<Item> VOLUNTEER_DUMMY = ITEMS.register("volunteer_dummy", () -> new VolunteerDummyItem(new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final DeferredItem<Item> UNVOLUNTEER_DUMMY = ITEMS.register("unvolunteer_dummy", () -> new VolunteerDummyItem(new Item.Properties().rarity(Rarity.UNCOMMON),
+            () -> GeneratedMod.UNVOLUNTEER_DUMMY_TYPE.get(), "tooltip.origolds_ar.unvolunteer_dummy"));
 
     /** 金源无线红石连接装置：左键选起点、右键选终点，建立可跨维度的无线红石线路。 */
     public static final DeferredItem<Item> WIRELESS_CONNECTOR = ITEMS.register("origold_wireless_connector", () -> new WirelessConnectorItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
@@ -94,6 +96,13 @@ public final class GeneratedMod {
                     .eyeHeight(1.62F)
                     .clientTrackingRange(10)
                     .build("volunteer_dummy"));
+    /** 测伤不愿者（1.3.2 彩蛋）：测伤志愿者被闪电劈后变成。 */
+    public static final DeferredHolder<EntityType<?>, EntityType<UnvolunteerDummy>> UNVOLUNTEER_DUMMY_TYPE =
+            ENTITY_TYPES.register("unvolunteer_dummy", () -> EntityType.Builder.<UnvolunteerDummy>of(UnvolunteerDummy::new, MobCategory.MISC)
+                    .sized(0.6F, 1.95F)
+                    .eyeHeight(1.62F)
+                    .clientTrackingRange(10)
+                    .build("unvolunteer_dummy"));
     /** 自循环附魔之瓶的投掷物：命中时按携带的经验量爆出唯一一颗经验球。 */
     public static final DeferredHolder<EntityType<?>, EntityType<SelfCirculatingBottleEntity>> SELF_CIRCULATING_BOTTLE_ENTITY =
             ENTITY_TYPES.register("self_circulating_bottle", () -> EntityType.Builder.<SelfCirculatingBottleEntity>of(SelfCirculatingBottleEntity::new, MobCategory.MISC)
@@ -196,6 +205,7 @@ public final class GeneratedMod {
 
     private static void addEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(VOLUNTEER_DUMMY_TYPE.get(), VolunteerDummy.createAttributes().build());
+        event.put(UNVOLUNTEER_DUMMY_TYPE.get(), VolunteerDummy.createAttributes().build());
     }
 
     private static void addItemsToOrigoldsTab(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
@@ -221,6 +231,7 @@ public final class GeneratedMod {
             event.accept(EVERNIGHT_ASCENSION_EMBLEM.get());
             event.accept(GRAPNEL_BALLISTA.get());
             event.accept(VOLUNTEER_DUMMY.get());
+            event.accept(UNVOLUNTEER_DUMMY.get());
             event.accept(ORIGOLD_ASSEMBLY_STATION_ITEM.get());
             event.accept(WIRELESS_CONNECTOR.get());
             event.accept(ORIGOLD_REMOTE_SWITCH.get());

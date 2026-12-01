@@ -45,12 +45,19 @@ public class VolunteerDummyRenderer extends VillagerRenderer {
             super.renderNameTag(entity, component, poseStack, bufferSource, packedLight, partialTick);
             return;
         }
+        renderReadout(dummy, poseStack, bufferSource, packedLight, partialTick, this.entityRenderDispatcher, this.getFont());
+    }
+
+    /** 头顶两行读数（测伤不愿者的渲染器也用这个）。 */
+    static void renderReadout(VolunteerDummy dummy, PoseStack poseStack, MultiBufferSource bufferSource,
+                              int packedLight, float partialTick,
+                              net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher, Font font) {
+        VolunteerDummy entity = dummy;
         Vec3 tagPos = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getViewYRot(partialTick));
         if (tagPos == null) {
             return;
         }
         boolean seeThrough = !entity.isDiscrete();
-        Font font = this.getFont();
         int background = (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.25F) * 255.0F) << 24;
 
         Component line1 = Component.translatable("text.origolds_ar.volunteer_dps",
@@ -62,7 +69,7 @@ public class VolunteerDummyRenderer extends VillagerRenderer {
 
         poseStack.pushPose();
         poseStack.translate(tagPos.x, tagPos.y + 0.5, tagPos.z);
-        poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
+        poseStack.mulPose(dispatcher.cameraOrientation());
         poseStack.scale(0.025F, -0.025F, 0.025F);
         Matrix4f matrix = poseStack.last().pose();
 

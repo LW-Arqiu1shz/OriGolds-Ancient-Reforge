@@ -26,6 +26,10 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.LevelBasedValue;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -182,49 +186,59 @@ public final class RuneEvents {
         }
         int looting = EnchantmentHelper.getEnchantmentLevel(
                 killer.level().registryAccess().holderOrThrow(Enchantments.LOOTING), killer);
-        // 凋零骷髅头：特殊掉落（不在普通战利品表里），命中概率变为原来的 10 倍
-        if (mob.getType() == EntityType.WITHER_SKELETON) {
-            double vanillaChance = 0.025 + 0.01 * looting;
-            if (mob.getRandom().nextDouble() < vanillaChance * 10.0) {
-                spawnDrop(mob, new ItemStack(Items.WITHER_SKELETON_SKULL));
-            }
-        }
-        dropGreedBonusLoot(mob, level, looting);
+        // 凋零骷髅头本来就在凋零骷髅的战利品表里（稀有池），下面的补掷会把它按 10 倍处理，不用再单独掷。
+        dropGreedBonusLoot(mob, level, killer, event.getSource(), looting);
+    }
+
+    /** 一个掉落池的补掷信息：池上的条件（用来算概率）+ 去掉概率条件后的单池战利品表（用来真正掷物品）。 */
+    private record GreedPool(JsonArray conditions, LootTable roll) {
     }
 
     /**
-     * 读取生物战利品表 JSON，对每个掉落池再补掷一次：
-     * - 稀有池（条件概率 ≤ 0.2）：命中概率改为 10 倍，效果和凋零骷髅头一致；
-     * - 常见池（概率 &gt; 0.2 或没有概率条件）：按原概率再判定一次并掉落，
-     *   叠加原版本身的第一次掉落，即“掉落后再判定一次”，常见掉落期望翻倍。
+     * 对生物战利品表的每个掉落池再补掷一次：
+     * - 稀有池（概率条件 ≤ 0.2）：命中概率改为 10 倍，凋零骷髅头也走这里；
+     * - 常见池（概率 &gt; 0.2 或没有概率条件）：按原概率再掷一次，叠加原版本身那次，期望翻倍。
      * 可叠加抢夺附魔。
+     *
+     * <p>概率条件由这里换算；其余条件（玩家击杀、「骑着鸡的小僵尸」「骑着僵尸马」、着火、
+     * 条目和函数上的条件等）全部交给原版战利品系统按这只怪的真实情况判断，
+     * 不满足就不掉。以前自己解析 JSON 时把这些条件当成「必中」，僵尸会一直掉《Lava Chicken》唱片。
      */
-    private static void dropGreedBonusLoot(Mob mob, ServerLevel level, int looting) {
+    private static void dropGreedBonusLoot(Mob mob, ServerLevel level, ServerPlayer killer,
+            DamageSource source, int looting) {
         try {
             ResourceKey<LootTable> tableKey = mob.getLootTable();
             if (tableKey == null) {
                 return;
             }
-            // 从服务端权威的战利品数据取表，再序列化回 JSON 逐池补掷。
-            // 原版战利品表就存在这里，避免依赖资源文件路径解析而静默失败。
             LootTable table = level.getServer().reloadableRegistries().getLootTable(tableKey);
             if (table == null || table == LootTable.EMPTY) {
                 return;
             }
-            JsonArray pools = cachedPools(table, level.getServer().registryAccess());
-            if (pools == null) {
+            java.util.List<GreedPool> pools = cachedPools(table, level.getServer().registryAccess());
+            if (pools.isEmpty()) {
                 return;
             }
-            for (JsonElement poolElement : pools) {
-                JsonObject pool = poolElement.getAsJsonObject();
-                double chance = greedPoolChance(pool, looting);
-                if (mob.getRandom().nextDouble() >= chance) {
+            // 和原版生物死亡掉落用同一套参数
+            LootParams params = new LootParams.Builder(level)
+                    .withParameter(LootContextParams.THIS_ENTITY, mob)
+                    .withParameter(LootContextParams.ORIGIN, mob.position())
+                    .withParameter(LootContextParams.DAMAGE_SOURCE, source)
+                    .withOptionalParameter(LootContextParams.ATTACKING_ENTITY, source.getEntity())
+                    .withOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY, source.getDirectEntity())
+                    .withParameter(LootContextParams.LAST_DAMAGE_PLAYER, killer)
+                    .withLuck(killer.getLuck())
+                    .create(LootContextParamSets.ENTITY);
+            for (GreedPool pool : pools) {
+                if (mob.getRandom().nextDouble() >= greedPoolChance(pool.conditions(), looting)) {
                     continue;
                 }
-                ItemStack rolled = rollPoolItem(pool, looting, mob);
-                if (rolled != null && !rolled.isEmpty()) {
-                    spawnSplit(mob, rolled);
-                }
+                // Raw：不再套一遍其他模组的全局战利品修改器，避免它们的额外掉落也被翻倍
+                pool.roll().getRandomItemsRaw(params, stack -> {
+                    if (!stack.isEmpty()) {
+                        spawnSplit(mob, stack);
+                    }
+                });
             }
         } catch (Exception ignored) {
             // 战利品表结构不符合预期时静默跳过，不影响正常掉落
@@ -232,68 +246,114 @@ public final class RuneEvents {
     }
 
     /**
-     * 每张战利品表只序列化一次（以前每杀一只怪都把整张表编码成 JSON）。
-     * 键是 LootTable 对象本身、弱引用：数据包 /reload 会生成新的表对象，旧缓存自然失效，
-     * 不会拿着旧表补掷。值里不引用表对象，不会阻止回收。
+     * 每张战利品表只拆一次。键是 LootTable 对象本身、弱引用：数据包 /reload 会生成新的表对象，
+     * 旧缓存自然失效。值里不引用原表对象，不会阻止回收。
      */
-    private static final java.util.Map<LootTable, java.util.Optional<JsonArray>> POOL_CACHE =
+    private static final java.util.Map<LootTable, java.util.List<GreedPool>> POOL_CACHE =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
-    private static JsonArray cachedPools(LootTable table, net.minecraft.core.HolderLookup.Provider registries) {
-        java.util.Optional<JsonArray> cached = POOL_CACHE.get(table);
+    private static java.util.List<GreedPool> cachedPools(LootTable table, net.minecraft.core.HolderLookup.Provider registries) {
+        java.util.List<GreedPool> cached = POOL_CACHE.get(table);
         if (cached == null) {
-            JsonElement encoded = encodeLootTable(table, registries);
-            JsonArray pools = encoded != null && encoded.isJsonObject()
-                    && encoded.getAsJsonObject().get("pools") instanceof JsonArray array ? array : null;
-            cached = java.util.Optional.ofNullable(pools);
+            cached = splitPools(table, registries);
             POOL_CACHE.put(table, cached);
         }
-        return cached.orElse(null);
+        return cached;
     }
 
-    /**
-     * 补掷数量可能超过一组（数据包里的大数量、高等级抢夺）。超过上限的单个物品堆
-     * 存盘时编码会失败，掉落物实体保存不了，所以按最大堆叠拆成多组再掉，并设个总量上限防刷屏。
-     */
-    private static void spawnSplit(Mob mob, ItemStack stack) {
-        int max = Math.max(1, stack.getMaxStackSize());
-        int remaining = Math.min(stack.getCount(), max * 16);
-        while (remaining > 0) {
-            int count = Math.min(max, remaining);
-            spawnDrop(mob, stack.copyWithCount(count));
-            remaining -= count;
-        }
-    }
+    private static final java.util.Set<String> CHANCE_CONDITIONS = java.util.Set.of(
+            "minecraft:random_chance",
+            "minecraft:random_chance_with_looting",
+            "minecraft:random_chance_with_enchanted_bonus");
 
-    /** 把权威 LootTable 序列化回 JSON（保留 pools/functions/conditions），失败时返回 null。
-     *  用带注册表的 RegistryOps 编码，确保含附魔/属性等注册表引用的战利品函数也能还原。 */
-    private static JsonElement encodeLootTable(LootTable table, net.minecraft.core.HolderLookup.Provider registries) {
+    /** 把表序列化成 JSON，按池拆开；每个池去掉概率条件后单独做成一张表。失败的池跳过。 */
+    private static java.util.List<GreedPool> splitPools(LootTable table, net.minecraft.core.HolderLookup.Provider registries) {
+        java.util.List<GreedPool> result = new java.util.ArrayList<>();
         try {
+            var ops = net.minecraft.resources.RegistryOps.create(JsonOps.INSTANCE, registries);
             @SuppressWarnings("unchecked")
             com.mojang.serialization.Codec<LootTable> codec = (com.mojang.serialization.Codec<LootTable>) LootTable.DIRECT_CODEC;
-            com.mojang.serialization.DataResult<JsonElement> result = codec.encodeStart(
-                    net.minecraft.resources.RegistryOps.create(JsonOps.INSTANCE, registries), table);
-            return result.result().orElse(null);
+            JsonElement encoded = codec.encodeStart(ops, table).result().orElse(null);
+            if (encoded == null || !encoded.isJsonObject()
+                    || !(encoded.getAsJsonObject().get("pools") instanceof JsonArray pools)) {
+                return java.util.List.of();
+            }
+            for (JsonElement poolElement : pools) {
+                if (!poolElement.isJsonObject()) {
+                    continue;
+                }
+                JsonObject pool = poolElement.getAsJsonObject().deepCopy();
+                JsonArray conditions = poolConditions(pool);
+                JsonArray kept = new JsonArray();
+                for (JsonElement condition : conditions) {
+                    if (!condition.isJsonObject() || !CHANCE_CONDITIONS.contains(conditionType(condition.getAsJsonObject()))) {
+                        kept.add(condition);
+                    }
+                }
+                // 按原来的格式写回：旧格式是 "conditions" 列表；26.3 起是单个 "condition"，多个时包进 all_of
+                boolean singleField = pool.has("condition");
+                pool.remove("conditions");
+                pool.remove("condition");
+                if (!kept.isEmpty()) {
+                    if (!singleField) {
+                        pool.add("conditions", kept);
+                    } else if (kept.size() == 1) {
+                        pool.add("condition", kept.get(0));
+                    } else {
+                        JsonObject allOf = new JsonObject();
+                        allOf.addProperty("type", "minecraft:all_of");
+                        allOf.add("terms", kept);
+                        pool.add("condition", allOf);
+                    }
+                }
+                JsonObject single = new JsonObject();
+                single.addProperty("type", "minecraft:entity");
+                JsonArray onePool = new JsonArray();
+                onePool.add(pool);
+                single.add("pools", onePool);
+                codec.parse(ops, single).result()
+                        .ifPresent(roll -> result.add(new GreedPool(conditions, roll)));
+            }
         } catch (Exception ignored) {
-            return null;
+            return java.util.List.of();
         }
+        return java.util.List.copyOf(result);
+    }
+
+    /** 条件的类型：旧格式写在 "condition" 字段，26.3 起写在 "type" 字段。 */
+    private static String conditionType(JsonObject condition) {
+        JsonElement type = condition.has("condition") ? condition.get("condition") : condition.get("type");
+        return type != null && type.isJsonPrimitive() ? type.getAsString() : "";
+    }
+
+    /** 池上的全部条件，摊平成列表（兼容旧的 "conditions" 列表和 26.3 的单个 "condition" / all_of）。 */
+    private static JsonArray poolConditions(JsonObject pool) {
+        JsonArray out = new JsonArray();
+        if (pool.get("conditions") instanceof JsonArray array) {
+            out.addAll(array);
+        }
+        if (pool.get("condition") instanceof JsonObject single) {
+            if ("minecraft:all_of".equals(conditionType(single)) && single.get("terms") instanceof JsonArray terms) {
+                out.addAll(terms);
+            } else {
+                out.add(single);
+            }
+        }
+        return out;
     }
 
     /**
-     * 计算本次贪婪补掷中该池允许命中的概率。
-     * - 没有任何概率条件（无条件或仅 killed_by_player 等）→ 1.0，视为必中并补掷一次，
-     *   使该池最常见的掉落与第一次掉落叠加，实现“掉落后再判定一次”；
-     * - 概率 ≤ 0.2 → 认定为稀有池，概率 ×10；
-     * - 概率 &gt; 0.2 → 常见池，保持原概率补掷一次。
+     * 本次补掷中该池允许命中的概率（只看概率条件，其他条件由原版判断）。
+     * - 没有概率条件 → 1.0，再掷一次（真正掉不掉还要看其他条件）；
+     * - 概率 ≤ 0.2 → 稀有池，概率 ×10；
+     * - 概率 &gt; 0.2 → 常见池，保持原概率。
      */
-    private static double greedPoolChance(JsonObject pool, int looting) {
-        JsonArray conditions = pool.getAsJsonArray("conditions");
+    private static double greedPoolChance(JsonArray conditions, int looting) {
         if (conditions == null || conditions.isEmpty()) {
             return 1.0;
         }
         Double chance = poolChance(conditions, looting);
         if (chance == null) {
-            // 只有非概率条件（如 killed_by_player），视为该池必中
             return 1.0;
         }
         if (chance <= 0.2) {
@@ -311,7 +371,7 @@ public final class RuneEvents {
         Double chance = null;
         for (JsonElement conditionElement : conditions) {
             JsonObject condition = conditionElement.getAsJsonObject();
-            String type = condition.has("condition") ? condition.get("condition").getAsString() : "";
+            String type = conditionType(condition);
             switch (type) {
                 case "minecraft:random_chance" -> {
                     if (condition.get("chance") == null) {
@@ -365,94 +425,18 @@ public final class RuneEvents {
         }
     }
 
-    /** 从掉落池的物品条目里掷出一个物品堆（支持 set_count / looting_enchant 的数量修正）。 */
-    private static ItemStack rollPoolItem(JsonObject pool, int looting, Mob mob) {
-        JsonArray entries = pool.getAsJsonArray("entries");
-        if (entries == null || entries.isEmpty()) {
-            return null;
+    /**
+     * 补掷数量可能超过一组（数据包里的大数量、高等级抢夺）。超过上限的单个物品堆
+     * 存盘时编码会失败，所以按最大堆叠拆成多组再掉，并设个总量上限防刷屏。
+     */
+    private static void spawnSplit(Mob mob, ItemStack stack) {
+        int max = Math.max(1, stack.getMaxStackSize());
+        int remaining = Math.min(stack.getCount(), max * 16);
+        while (remaining > 0) {
+            int count = Math.min(max, remaining);
+            spawnDrop(mob, stack.copyWithCount(count));
+            remaining -= count;
         }
-        java.util.ArrayList<ItemStack> candidates = new java.util.ArrayList<>();
-        for (JsonElement entryElement : entries) {
-            JsonObject entry = entryElement.getAsJsonObject();
-            if (!entry.has("type") || !"minecraft:item".equals(entry.get("type").getAsString())) {
-                continue;
-            }
-            if (!entry.has("name")) {
-                continue;
-            }
-            ResourceLocation itemId = ResourceLocation.tryParse(entry.get("name").getAsString());
-            if (itemId == null) {
-                continue;
-            }
-            Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(itemId);
-            if (item == Items.AIR) {
-                continue;
-            }
-            int count = rollEntryCount(entry, looting, mob);
-            if (count <= 0) {
-                continue;
-            }
-            candidates.add(new ItemStack(item, count));
-        }
-        if (candidates.isEmpty()) {
-            return null;
-        }
-        return candidates.get(mob.getRandom().nextInt(candidates.size()));
-    }
-
-    /** 解析条目的数量：支持 set_count 与 looting_enchant（含均匀分布）。 */
-    private static int rollEntryCount(JsonObject entry, int looting, Mob mob) {
-        int count = 1;
-        if (!entry.has("functions")) {
-            return count;
-        }
-        JsonArray functions = entry.getAsJsonArray("functions");
-        for (JsonElement functionElement : functions) {
-            JsonObject function = functionElement.getAsJsonObject();
-            String type = function.has("function") ? function.get("function").getAsString() : "";
-            if ("minecraft:set_count".equals(type) && function.has("count")) {
-                int value = rollNumberDistribution(function.get("count"), mob);
-                if (value >= 0) {
-                    count = value;
-                }
-            } else if ("minecraft:looting_enchant".equals(type) && function.has("count")) {
-                int value = rollNumberDistribution(function.get("count"), mob);
-                if (value >= 0) {
-                    count = value;
-                }
-                if (function.has("each")) {
-                    int each = rollNumberDistribution(function.get("each"), mob);
-                    count += each * Math.max(0, looting);
-                }
-            }
-        }
-        return count;
-    }
-
-    /** 数量字段可以是常量或 {type:"uniform",min,max} 分布。 */
-    private static int rollNumberDistribution(JsonElement element, Mob mob) {
-        if (element.isJsonPrimitive()) {
-            return element.getAsInt();
-        }
-        if (element.isJsonObject()) {
-            JsonObject distribution = element.getAsJsonObject();
-            String type = distribution.has("type") ? distribution.get("type").getAsString() : "";
-            if ("minecraft:uniform".equals(type)
-                    && distribution.has("min") && distribution.has("max")) {
-                int min = distribution.get("min").getAsInt();
-                int max = distribution.get("max").getAsInt();
-                if (max < min) {
-                    int temp = min;
-                    min = max;
-                    max = temp;
-                }
-                return min + mob.getRandom().nextInt(max - min + 1);
-            }
-            if ("minecraft:constant".equals(type) && distribution.has("value")) {
-                return distribution.get("value").getAsInt();
-            }
-        }
-        return -1;
     }
 
     private static void spawnDrop(Mob mob, ItemStack stack) {

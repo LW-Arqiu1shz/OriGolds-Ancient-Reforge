@@ -7,7 +7,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
@@ -24,12 +23,11 @@ import net.neoforged.neoforge.common.Tags;
  * 【箭矢 魔金之核 箭矢 / 魔金之核 箱子或木桶 魔金之核 / 箭矢 魔金之核 箭矢】，
  * 四角必须是 4 个同种类的箭矢或烟花火箭（含药水箭、光灵箭等），中心为任意箱子或木桶。
  */
-public final class VoidQuiverRecipe extends CustomRecipe {
+public final class VoidQuiverRecipe extends ShowcaseRecipe {
     private static final Ingredient CORE = BuiltInRegistries.ITEM
             .getOptional(ResourceLocation.fromNamespaceAndPath("origolds", "magigold_core"))
             .<Ingredient>map(Ingredient::of)
             .orElseGet(() -> Ingredient.of(Items.AIR));
-    private static final Ingredient ARROWS = Ingredient.of(ItemTags.ARROWS);
     private static final Ingredient CONTAINERS = Ingredient.of(Items.CHEST, Items.TRAPPED_CHEST, Items.BARREL);
 
     public VoidQuiverRecipe() {
@@ -83,16 +81,9 @@ public final class VoidQuiverRecipe extends CustomRecipe {
 
     @Override
     public NonNullList<Ingredient> getIngredients() {
-        NonNullList<Ingredient> ingredients = NonNullList.create();
-        ingredients.add(ARROWS);
-        ingredients.add(ARROWS);
-        ingredients.add(ARROWS);
-        ingredients.add(ARROWS);
-        for (int i = 0; i < 4; i++) {
-            ingredients.add(CORE);
-        }
-        ingredients.add(CONTAINERS);
-        return ingredients;
+        // 配方书示例（3×3 九格）：四角普通箭，四边魔金之核，中间箱子或木桶。
+        Ingredient arrow = Ingredient.of(Items.ARROW);
+        return NonNullList.of(Ingredient.EMPTY, arrow, CORE, arrow, CORE, CONTAINERS, CORE, arrow, CORE, arrow);
     }
 
     @Override

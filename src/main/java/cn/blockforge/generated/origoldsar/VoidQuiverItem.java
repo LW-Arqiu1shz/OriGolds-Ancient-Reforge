@@ -1,6 +1,13 @@
 package cn.blockforge.generated.origoldsar;
 
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -70,5 +77,28 @@ public final class VoidQuiverItem extends Item {
         if (!arrow.isEmpty()) {
             arrow.getItem().appendHoverText(arrow, context, tooltipComponents, tooltipFlag);
         }
+    }
+
+    /** 装着烟花火箭时，对着方块右键像普通烟花一样放出去，箭袋和烟花都不消耗。 */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        ItemStack firework = arrowOf(context.getItemInHand());
+        if (!isFireworkRocket(firework)) {
+            return InteractionResult.PASS;
+        }
+        Player player = context.getPlayer();
+        if (player != null && player.isFallFlying()) {
+            return InteractionResult.PASS;
+        }
+        Level level = context.getLevel();
+        if (!level.isClientSide()) {
+            Vec3 click = context.getClickLocation();
+            Direction face = context.getClickedFace();
+            level.addFreshEntity(new FireworkRocketEntity(level, player,
+                    click.x + face.getStepX() * 0.15,
+                    click.y + face.getStepY() * 0.15,
+                    click.z + face.getStepZ() * 0.15, firework.copyWithCount(1)));
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 }

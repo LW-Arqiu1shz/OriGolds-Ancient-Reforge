@@ -29,13 +29,24 @@ import net.minecraft.world.phys.Vec3;
  * 物品栏贴图与模型依旧复用原版盔甲架。
  */
 public class VolunteerDummyItem extends Item {
+    private final java.util.function.Supplier<? extends EntityType<? extends VolunteerDummy>> type;
+    private final String tooltipKey;
+
     public VolunteerDummyItem(Properties properties) {
+        this(properties, () -> GeneratedMod.VOLUNTEER_DUMMY_TYPE.get(), "tooltip.origolds_ar.volunteer_dummy");
+    }
+
+    /** 测伤不愿者（1.3.2）也用这个物品类，只是放出来的实体和提示文字不同。 */
+    public VolunteerDummyItem(Properties properties,
+            java.util.function.Supplier<? extends EntityType<? extends VolunteerDummy>> type, String tooltipKey) {
         super(properties);
+        this.type = type;
+        this.tooltipKey = tooltipKey;
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.origolds_ar.volunteer_dummy")
+        tooltip.add(Component.translatable(this.tooltipKey)
                 .withStyle(style -> style.withColor(ChatFormatting.GRAY).withItalic(true)));
     }
 
@@ -50,11 +61,10 @@ public class VolunteerDummyItem extends Item {
         BlockPos blockPos = blockPlaceContext.getClickedPos();
         ItemStack itemStack = context.getItemInHand();
         Vec3 vec3 = Vec3.atBottomCenterOf(blockPos);
-        AABB aabb = GeneratedMod.VOLUNTEER_DUMMY_TYPE.get().getDimensions().makeBoundingBox(vec3.x(), vec3.y(), vec3.z());
+        AABB aabb = this.type.get().getDimensions().makeBoundingBox(vec3.x(), vec3.y(), vec3.z());
         if (level.noCollision(null, aabb) && level.getEntities(null, aabb).isEmpty()) {
             if (level instanceof ServerLevel serverLevel) {
-                Consumer<VolunteerDummy> consumer = EntityType.createDefaultStackConfig(serverLevel, itemStack, context.getPlayer());
-                VolunteerDummy dummy = GeneratedMod.VOLUNTEER_DUMMY_TYPE.get().create(serverLevel, consumer, blockPos, MobSpawnType.SPAWN_EGG, true, true);
+                VolunteerDummy dummy = spawn(this.type.get(), serverLevel, itemStack, context, blockPos);
                 if (dummy == null) {
                     return InteractionResult.FAIL;
                 }
@@ -72,5 +82,11 @@ public class VolunteerDummyItem extends Item {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         return InteractionResult.FAIL;
+    }
+
+    private static <T extends VolunteerDummy> T spawn(EntityType<T> type, ServerLevel level, ItemStack stack,
+            UseOnContext context, BlockPos pos) {
+        Consumer<T> consumer = EntityType.createDefaultStackConfig(level, stack, context.getPlayer());
+        return type.create(level, consumer, pos, MobSpawnType.SPAWN_EGG, true, true);
     }
 }

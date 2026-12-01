@@ -19,7 +19,7 @@ import net.minecraft.world.level.Level;
  * 虚空箭匣换内容配方（工作台无序）：1 个虚空箭匣 + 恰好 4 个同种类的箭矢或烟花火箭 →
  * 内容被替换为新内容的虚空箭匣（例如：虚空迟缓之箭箭匣 + 4 根光灵箭 → 虚空光灵箭箭匣）。
  */
-public final class VoidQuiverSwapRecipe extends CustomRecipe {
+public final class VoidQuiverSwapRecipe extends ShowcaseRecipe {
     public VoidQuiverSwapRecipe() {
         super(CraftingBookCategory.MISC);
     }
@@ -63,15 +63,15 @@ public final class VoidQuiverSwapRecipe extends CustomRecipe {
 
     @Override
     public ItemStack getResultItem(HolderLookup.Provider registries) {
-        return VoidQuiverItem.create(new ItemStack(Items.ARROW));
+        return VoidQuiverItem.create(new ItemStack(Items.SPECTRAL_ARROW));
     }
 
     @Override
     public NonNullList<Ingredient> getIngredients() {
-        NonNullList<Ingredient> ingredients = NonNullList.create();
-        ingredients.add(Ingredient.of(GeneratedMod.VOID_QUIVER.get()));
-        ingredients.add(Ingredient.of(net.minecraft.tags.ItemTags.ARROWS));
-        return ingredients;
+        // 配方书示例：虚空箭袋 + 4 根光灵箭。
+        Ingredient arrow = Ingredient.of(Items.SPECTRAL_ARROW);
+        return NonNullList.of(Ingredient.EMPTY,
+                Ingredient.of(GeneratedMod.VOID_QUIVER.get()), arrow, arrow, arrow, arrow);
     }
 
     @Override

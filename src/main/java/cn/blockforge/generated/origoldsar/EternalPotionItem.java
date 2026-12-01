@@ -23,16 +23,17 @@ import java.util.List;
  * 永恒药水：封装了一瓶原版药水（饮用/喷溅/滞留）的“永不被消耗”版本。
  * 底层药水的物品类型与效果内容保存在 {@code origolds_ar:eternal_base_potion} 组件里，
  * 同时镜像了 {@code minecraft:potion_contents} 组件，使客户端名称、提示与饮用逻辑复用原版行为。
- * 使用（喝完/掷出）后进入冷却：滞留型为 20 秒，饮用型与喷溅型为 10 秒。
+ * 使用（喝完/掷出）后进入冷却：滞留型为 60 秒，饮用型与喷溅型为 30 秒。
  * 冷却按“每瓶”独立计算，存在该瓶自身的 {@code origolds_ar:eternal_cooldown}
  * 组件里（冷却结束时间戳，Unix 毫秒），互不影响。
  */
 public final class EternalPotionItem extends CooldownDurabilityItem {
-    public static final int DRINK_DURATION_TICKS = 20;
-    /** 饮用型 / 喷溅型药水的冷却时长：10 秒。 */
-    public static final long COOLDOWN_MILLIS = 10_000L;
-    /** 滞留型药水的冷却时长：20 秒。 */
-    public static final long LINGERING_COOLDOWN_MILLIS = 20_000L;
+    /** 和原版药水一样喝 1.6 秒（32 tick）。 */
+    public static final int DRINK_DURATION_TICKS = 32;
+    /** 饮用型 / 喷溅型药水的冷却时长：30 秒。 */
+    public static final long COOLDOWN_MILLIS = 30_000L;
+    /** 滞留型药水的冷却时长：60 秒。 */
+    public static final long LINGERING_COOLDOWN_MILLIS = 60_000L;
 
     private final Item bottleItem;
 
@@ -101,14 +102,14 @@ public final class EternalPotionItem extends CooldownDurabilityItem {
         return remainingCooldownMillis(eternal) > 0;
     }
 
-    /** 该瓶永恒药水对应的冷却时长：滞留型 20 秒，饮用型 / 喷溅型 10 秒。 */
+    /** 该瓶永恒药水对应的冷却时长：滞留型 60 秒，饮用型 / 喷溅型 30 秒。 */
     public static long cooldownMillisFor(ItemStack eternal) {
         return eternal.is(GeneratedMod.ETERNAL_LINGERING_POTION.get())
                 ? LINGERING_COOLDOWN_MILLIS
                 : COOLDOWN_MILLIS;
     }
 
-    /** 开始该瓶自己的冷却（只影响这一瓶）；滞留型 20 秒，其余 10 秒。 */
+    /** 开始该瓶自己的冷却（只影响这一瓶）；滞留型 60 秒，其余 30 秒。 */
     public static void startCooldown(ItemStack eternal) {
         eternal.set(GeneratedMod.ETERNAL_COOLDOWN.get(), System.currentTimeMillis() + cooldownMillisFor(eternal));
     }
