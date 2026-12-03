@@ -1,5 +1,13 @@
 # 更新日志 / Changelog
 
+## 1.3.3
+
+- 优化通用模组逻辑，转而使用通用库（阿秋模组核心 Arqiu Core，已内嵌进 jar，无需另装）而非重复代码。
+
+---
+
+- Common features now come from a shared library (Arqiu Core, bundled inside the jar — no separate install needed) instead of duplicated code.
+
 ## 1.3.2
 
 - 修复虚空箭袋装烟花火箭时弩射不出去的问题；箭袋放在背包或异界行囊里都能用
@@ -17,6 +25,7 @@
 - 修复钩爪弩炮平射插进地面后拉不动：现在会拉到离钩点最近、站得下的位置（插地上就落在同一 xz 的地面上）
 - 赋源词条保底改为“至少一条史诗或以上”：已经出了传说就不再触发，触发时只会往上升，不会把传说降成史诗
 - 金源装配站的物品图标改为 3D 方块模型（和附魔台一样）
+- 修复 26.3 上金源装配站点不了词条卡片（左键编号在 26.3 变了）
 - 永恒药水喝的时间改成和原版一样 1.6 秒，26.x 喝的时候有咕嘟声了；冷却改为 30 秒（滞留型 60 秒）
 
 ---
@@ -36,6 +45,7 @@
 - Fixed the Grapnel Ballista doing nothing after a flat shot into the ground: it now pulls you to the nearest spot you fit at (same x/z on the ground when the hook is in the floor)
 - Infused Origold Parts trait guarantee is now "at least one Epic or better": a Legendary roll counts, and the guarantee only ever upgrades, never turns a Legendary into an Epic
 - The OriGold Assembly Station item now shows its 3D block model (like the Enchanting Table)
+- Fixed the OriGold Assembly Station trait cards not responding to clicks on 26.3 (the left mouse button id changed in 26.3)
 - Eternal Potions now take 1.6 s to drink like vanilla and make the drinking sound on 26.x; cooldown is now 30 s (60 s for lingering)
 
 ## 1.3.1

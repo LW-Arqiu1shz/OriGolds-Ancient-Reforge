@@ -12,9 +12,7 @@
     "MenuInvoker",
     "InventoryMenuPurseMixin"
   ],
-  "client": [
-    "client.ModListSearchMixin"
-  ],
+  "client": [],
   "injectors": {
     "defaultRequire": 1
   }

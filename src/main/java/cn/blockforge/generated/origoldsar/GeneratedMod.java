@@ -222,9 +222,6 @@ public final class GeneratedMod {
             cn.blockforge.generated.origoldsar.client.WirelessConnectorClient.registerVisualChannels();
             // 物品栏界面上方的异界行囊格子只在物品栏界面里显示。
             cn.blockforge.generated.origoldsar.client.PurseInventoryOverlay.init();
-            // 模组列表双语名称：26.3 用官方的 ModDisplayInfo 扩展点（见 ArModDisplayInfo）。
-            container.registerExtensionPoint(net.neoforged.neoforge.client.gui.modlist.ModDisplayInfo.class,
-                    new cn.blockforge.generated.origoldsar.client.ArModDisplayInfo(container));
         }
     }
 

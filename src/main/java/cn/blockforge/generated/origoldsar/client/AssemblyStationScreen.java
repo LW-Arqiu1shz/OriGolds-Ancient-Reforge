@@ -5,6 +5,7 @@ import cn.blockforge.generated.origoldsar.GeneratedMod;
 import cn.blockforge.generated.origoldsar.TraitLibrary;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -109,7 +110,8 @@ public final class AssemblyStationScreen extends AbstractContainerScreen<Assembl
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && menu.hasInput()) {
+        // 26.3 起左键不再是 0，必须用常量 / Since 26.3 the left button is no longer 0; always use the constant
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && menu.hasInput()) {
             int localX = (int) event.x() - leftPos;
             int localY = (int) event.y() - topPos;
             for (int index = 0; index < AssemblyStationMenu.TRAIT_BUTTONS; index++) {
