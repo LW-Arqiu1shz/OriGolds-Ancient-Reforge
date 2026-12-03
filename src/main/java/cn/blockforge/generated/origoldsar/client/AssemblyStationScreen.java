@@ -1,5 +1,6 @@
 package cn.blockforge.generated.origoldsar.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import cn.blockforge.generated.origoldsar.AssemblyStationMenu;
 import cn.blockforge.generated.origoldsar.GeneratedMod;
 import cn.blockforge.generated.origoldsar.TraitLibrary;
@@ -109,7 +110,7 @@ public final class AssemblyStationScreen extends AbstractContainerScreen<Assembl
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && menu.hasInput()) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && menu.hasInput()) {
             int localX = (int) event.x() - leftPos;
             int localY = (int) event.y() - topPos;
             for (int index = 0; index < AssemblyStationMenu.TRAIT_BUTTONS; index++) {
