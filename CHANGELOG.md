@@ -1,5 +1,13 @@
 # 更新日志 / Changelog
 
+## 1.3.3
+
+- 优化通用模组逻辑，转而使用通用库（阿秋模组核心 Arqiu Core，已内嵌进 jar，无需另装）而非重复代码。
+
+---
+
+- Common features now come from a shared library (Arqiu Core, bundled inside the jar — no separate install needed) instead of duplicated code.
+
 ## 1.3.2
 
 - 修复虚空箭袋装烟花火箭时弩射不出去的问题；箭袋放在背包或异界行囊里都能用
