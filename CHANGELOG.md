@@ -1,5 +1,13 @@
 # 更新日志 / Changelog
 
+## 1.3.4
+
+- 加入对新版ArqiuCore的适配（游戏内/wiki 模组名称 跳出打开对应wiki页面的聊天栏对话，可以选择打开在线wiki或本地wiki。如果本地没有缓存对应wiki则本地wiki显示[本地Wiki未缓存]）
+
+---
+
+- Updated to the new Arqiu Core: typing /wiki <mod name> in game posts a chat message that opens this mod's wiki, online or the local copy. If the wiki isn't cached yet, the local option shows [本地Wiki未缓存] (local wiki not cached).
+
 ## 1.3.3
 
 - 优化通用模组逻辑，转而使用通用库（阿秋模组核心 Arqiu Core，已内嵌进 jar，无需另装）而非重复代码。
